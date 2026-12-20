@@ -1,0 +1,17 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "forge context --session-start codex",
+            "timeout": 15,
+            "statusMessage": "Loading Forge context"
+          }
+        ]
+      }
+    ]
+  }
+}

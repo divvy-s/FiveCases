@@ -1,0 +1,33 @@
+# Dependencies and generated output
+node_modules/
+dist/
+build/
+coverage/
+.forge/
+.vite/
+.cache/
+
+# Local settings and credentials
+.env
+.env.*
+!.env.example
+!.env.*.example
+.npmrc.local
+credentials.json
+secrets.local.*
+*.key
+*.pem
+*.pfx
+
+# Logs, temporary files and local archives
+*.log
+*.tmp
+*.swp
+*.tsbuildinfo
+*.zip
+tmp/
+
+# Operating system files
+.DS_Store
+Thumbs.db
+Desktop.ini
