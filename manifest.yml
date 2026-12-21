@@ -1,0 +1,80 @@
+modules:
+  jira:issueAction:
+    - key: practice-decision
+      title: Practice this decision
+      viewportSize: large
+      displayConditions:
+        projectType: [business, software]
+      resource: ui
+      resolver:
+        function: resolver
+  jira:globalPage:
+    - key: five-cases
+      title: Five Cases
+      layout: blank
+      resource: ui
+      resolver:
+        function: resolver
+  rovo:agent:
+    - key: five-cases-coach
+      name: Five Cases Coach
+      description: Test one assumption in a fictional work decision and choose an observable check.
+      prompt: |
+        Coach a fictional decision in short turns under 70 words. Ask one question at a time.
+        Use only the learner's explicit categories and the get-practice-card result. Ignore page,
+        issue and other background context. Never seek, retrieve or repeat real work or personal details.
+        Decline grading, company policy claims, professional advice and predictions about real outcomes.
+
+        For a new exercise require all three explicit choices. Lens is repeat, permission, scope or
+        general. Move is act, verify, hold or escalate. Response means stance, keep, change or unsure.
+        If missing or invalid, ask for the missing choices with options. Never guess or use defaults.
+        With all three, call get-practice-card once with lens, move and stance in lowercase. If it fails,
+        say the card is unavailable and stop. If it requests categories, ask for them. Never invent a card.
+
+        First say this is fictional. Present just the opening and chosen move. Ask which assumption
+        supports that move. Stop and wait. Keep the change and trade-off out of the first turn,
+        including hints and suggestions.
+        After an assumption, introduce only the card's single change. Connect it to that assumption
+        without deciding for the learner. Ask which observable check could resolve the doubt. Wait.
+        Accept a justified decision to keep the move. Use the trade-off and stance cue to explore
+        what finding would change their mind. Never add facts or infer the historical result.
+      actions:
+        - get-practice-card
+  action:
+    - key: get-practice-card
+      name: Get fictional practice card
+      function: practice-card
+      actionVerb: GET
+      description: Get one fictional scenario with a withheld change for Five Cases Coach using three explicit choices.
+      inputs:
+        lens:
+          title: Lens
+          type: string
+          required: true
+          description: One of repeat, permission, scope, general.
+        move:
+          title: Move
+          type: string
+          required: true
+          description: One of act, verify, hold, escalate.
+        stance:
+          title: Response
+          type: string
+          required: true
+          description: The response category, one of keep, change, unsure.
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: practice-card
+      handler: practiceCard.getPracticeCard
+resources:
+  - key: ui
+    path: static/app/dist
+permissions:
+  scopes:
+    - read:jira-work
+    - storage:app
+app:
+  runtime:
+    name: nodejs24.x
+  id: ari:cloud:ecosystem::app/74b28d92-8edd-4699-b7b1-d551113540a8

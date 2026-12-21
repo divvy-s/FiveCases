@@ -1,6 +1,8 @@
 # Five Cases · Verification, demonstration and release
 
-**Scope** Proposed Codegeist 2026 Jira Cloud app. This is a test plan. Every run starts **unverified**. No app has been built or exercised as part of planning. Never convert a planned check, simulated error or fictional outcome into a claim about a live tenant.
+**Scope** Codegeist 2026 Jira Cloud app. Every run starts **unverified**. Never convert a planned check, simulated error or fictional outcome into a claim about a live tenant.
+
+**P5.5 status.** [The handoff](BUILD_STATUS.md) separates earlier staged API-backed standalone runs from the outstanding hosted issue-action test. Verify each release gate on the exact candidate.
 
 ## 1. Release gates
 
@@ -108,7 +110,7 @@ Use Vitest with fixed clocks and deterministic adapters. Add focused UI tests wi
 | T20 | Clock just before, at and after expiry, expired row still physically present | Logical expiry enforced before and after reads. Receipt TTL never extends usable session |
 | T21 | Double submit identical choices, network loss after successful write, concurrent different choices | Exactly one first commitment. Same choice safely retries after revalidation. Conflict produces no alternate reveal |
 | T22 | Sample mode, no Jira permission to individual items, no eligible live content | Samples use no Jira read and cannot expose live keys. Mode always obvious. A broken Forge installation is a separate failure |
-| T23 | Zero recent hints, Jira 400 on recent text query, 401, 403, 404, 429 with Retry-After, 5xx, dropped request, storage failure | One bounded same-window fallback on zero recent hits or a JQL field/syntax error only. Retain the type check with every query. No privilege escalation, hot loop or unconfirmed reveal. Retry respects cooldown |
+| T23 | Zero Recent hits, nonempty but unusable hints, Jira 400 on text query, 401, 403, 404, 429 with Retry-After, 5xx, dropped request, storage failure | Allow one same-window fallback after zero Recent hits, no usable case in up to four eligible targeted scans, or a supported JQL field/syntax error. Retain the type check with every query. No privilege escalation, hot loop or unconfirmed reveal. Retry respects cooldown |
 | T24 | 24 search hits, missing types, 31 visible comments, repeated project IDs, exhausted budget | Up to 8 issue comment scans, 4 discovery project lookups, concurrency ≤3. Full-page checks and current direct revalidation still enforced |
 | T25 | Switch live to samples while waiting, double click, skip first case, expire mid-response or refresh | Ignore stale completions and duplicate events, no comparison after skip, no draft restored from storage or page history, no old check on Finish after a skip |
 | T26 | Paste long strings, emoji, whitespace and HTML-like text into both fields | Trim validation works. Escaped text stays in tab memory. No arbitrary input in bridge request, KVS, URL or log |
@@ -117,11 +119,25 @@ Use Vitest with fixed clocks and deterministic adapters. Add focused UI tests wi
 | T29 | Change the continuation after an earlier successful reveal then retry same commitment | Recheck occurs again. Old receipt never overrides revocation or a changed source |
 | T30 | Wide query captured by mock and new search starts | Older updated range only. Never claim there is no usable work in the entire site |
 
+**P2 retrieval amendment for T23–T24 and T30.** Test four noncompiling targeted threads followed by a novel implicit case on the broad page. Repeated IDs must consume no additional scans. Inspect novel IDs first, then unused targeted candidates. A first-batch success keeps the remaining scans targeted. A successful Recent fallback drops only the comment filter. A recognized syntax or field rejection drops both optional predicates. Test two empty pages, duplicate-only results, exhausted time and call limits, and a failed second query. Never issue a third search, broaden for access, throttling, service failure, source change or revalidation, or automatically enter Older. Prove the combined cap of two pages of 24, four project lookups, eight unique scans, three concurrent requests and 17 requests including direct validation. Report hits, scans, pauses and usable continuations separately by window and data origin.
+
 **Important distinction for T09** — Later text must appear only in authorized reveal responses. A browser running a development test fixture may include test data in tooling. Check the actual production UI bundle, source maps and network payloads independently. Inspect display IDs, accessible text, hidden nodes, analytics, URLs and error messages. Network capture review should use fictional content and stay local.
 
 **Semantic review beyond automation** — Read at least five candidate prefixes without their endings if available. Record whether a reasonable person could describe the problem, choose two plausible moves and identify a relevant fact. Have a second reader inspect for spoilers if available. Verify all later excerpts against Jira after revealing. If no reviewer or natural cases are available, say so. Suppress misleading patterns even if this reduces yield. A perfect fixture run cannot establish absence of semantic leakage.
 
+### P1.5 decision detection
+
+Run `npm test -- tests/signals.test.ts tests/evaluation/detection.test.ts --silent=false` for the focused regressions and per-cohort metrics. The 41 additional fictional threads stay under `tests/evaluation`. They never enter the five examples. The original 22 development cases informed rule changes. After its first evaluation the 11-case holdout became a reviewed validation set. Eight fresh cases were reserved for the final blind check. All are now regression data. Future claims of generalization require fresh unseen examples.
+
+Measure the whole compiler including filtering and the displayed continuation. A positive needs a case, and every returned positive must also match the labeled first complete group and its redacted excerpts. Count exact cuts over **all** expected positives, including misses in the denominator. Count accepted retrospective negatives separately. Report undefined precision when there are no predictions. Use 2TP / (2TP + FP + FN) for F1. Keep A–E separate.
+
+Require zero false alarms, no wrong cuts, stable output and no new misses on recovered cases. Known misses can become hits. Passing this suite does not establish recall on unfamiliar discussions. Recheck built UI assets for evaluation IDs, excerpts, A–E text, hidden markers and source maps. Preserve T09–T14 and test cosmetic duplicates alongside negated or changed clues. P4 owns actual comparison selection.
+
+**P6 amendment · regression baseline.** On compiler v2, A–E passed 5/5. The exact-cut counts were 11/13 development, 3/6 reviewed holdout and 0/5 final blind, with zero false positives among 17 negatives including six recaps. Check the known misses by ID in `tests/evaluation/detection.test.ts` so new hits cannot hide losses. Preserve the original release gates and verify the production bundle and hosted T09 independently.
+
 ## 4. Hosted integration and UX
+
+**P2 amendment · discovery coverage.** In T23–T24 and T30, verify both nonempty Recent branches. A usable first batch keeps the search targeted. Four unsuccessful eligible scans or exhaustion of the targeted page permit the same-window broad query within budget. Also test zero hits, the permitted syntax fallback and explicitly selected Wide. Confirm distinct issue IDs, all existing limits and fresh rechecks. Compare search hits, comment pages read, pauses and usable continuations using safe aggregate counts only.
 
 ### Minimum hosted run
 
@@ -133,6 +149,17 @@ Use Vitest with fixed clocks and deterministic adapters. Add focused UI tests wi
 6. Reload during a draft, navigate away and back, use Skip and End, test single-case finish, all-skipped exit, first-case skip followed by second and a second session with a different source. Confirm no local/session storage contains answers. Simulate throttling in adapters. Never intentionally flood Jira.
 7. Run keyboard only and at 320, 768, 1024 and 1366 px available width in a local browser harness. Include 200% zoom, light/dark, reduced motion, a long issue excerpt, validation messages, focus after reveal and a screen reader spot check if available. Verify real iframe layout and Rovo drawer separately.
 8. Rebuild final assets. Confirm no development fixture switch, leaked keys, absolute local asset URLs, console errors, missing styles or network calls to external services. Run one production-only pass with tunnel off.
+
+### Contextual rehearsal
+
+Use an authorized, unresolved fictional replacement-parcel request in the same ordinary project as separate Done A and B above. Time from choosing **Practice this decision** until an independent, observable check is stated on **Current issue**. Include loading, reading, retries and typing. Record success or the first failed transition, then confirm return separately. Distinguish technical rehearsals from first-time users.
+
+1. Check one dated past discussion, hidden continuation and no issue key. For a supported investigation, try one question or bypass it. A/B go directly to Decide.
+2. Pin E2, choose a move and explain it. Check removal, Keep or Change, a private hypothetical check, restoration and dated continuation. Repeat from the issue with the other stance.
+3. Take **Apply to this issue** directly after one reveal. Confirm a blank field without earlier prose. Write a fresh check, choose **Back to issue** without copying and confirm the same issue and a cleared draft on reopening. Test an unrelated open item next. Expect **No related decision found**, standalone guidance and Close.
+4. Separately test **Break my rule** where supported, Skip and Apply after both reveals. Check expiry, a closed origin and access loss. Repeat keyboard and zoom checks in the actual modal. No automatic samples, navigation, chat or Jira writes.
+
+For video, show the contextual entry, one complete case and return together only after this path passes. Label staged fiction, show the changed assumption and distinguish the new check from the past record. If blocked, use the standalone sequence below. Show a source link only on global live Review. Keep optional comparison or Chat footage separate.
 
 ### Five-minute stopwatch
 
@@ -195,7 +222,7 @@ Use the exact [Forge distribution flow](https://developer.atlassian.com/platform
 
 Append the following **only when verified and entered**.
 
-> On a site with Rovo Chat available to you, select Challenge my rule after revealing a case. Review the category-only message and open Five Cases Coach. Answer its fictional scenario and reconsider when it changes one fact. Your chat is subject to Rovo retention and your organization's settings. Without Rovo the complete Jira practice path still works.
+> On the global page with Rovo Chat available, select Challenge my assumption with Rovo after revealing a case. Review the category-only message and open Five Cases Coach. Answer its fictional scenario and reconsider when it changes one fact. Your chat is subject to Rovo retention and your organization's settings. Without Rovo the complete Jira practice path still works.
 
 ## 7. Film and submit
 

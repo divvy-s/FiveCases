@@ -1,6 +1,8 @@
 # Five Cases · 20-hour implementation plan
 
-**Planning artifact only.** The app is unbuilt. No repository state, installed Forge tooling, authenticated account, participant eligibility, tested tenant or deployment is assumed. Use this file to run **one phase per fresh Codex conversation**. Place these six Markdown files together at the intended repository root. Copy the prompt for the current phase. Each prompt assumes those repository files are present and requires no prior chat. If using a remote Codex workspace, make the same working tree and authorized tool environment available in each phase.
+**P5.5 scope freeze · 21 December 2026.** The schedule and prompts below are historical estimates. Use the current phase request and [handoff](BUILD_STATUS.md) for actual versions, permissions, evidence and remaining budget. P6 is verification only.
+
+Use this file to run **one phase per fresh Codex conversation**. Copy the original prompt for the current phase and read its marked amendments alongside it. Each prompt assumes the repository files are present and requires no prior chat. If using a remote Codex workspace, make the same working tree and authorized tool environment available in each phase.
 
 **Outcome** — A Jira Cloud employee opens Five Cases, practices a judgment from historical comments, removes a clue to reconsider it, then sees a freshly authorized continuation. A working installation and a persuasive video are part of the deliverable. Submit in Apps for Business Teams. Optional Best Agents only if tested. No Marketplace listing of the judging app.
 
@@ -14,7 +16,8 @@
 |---|---|---:|---:|---|---|
 | P0 | Dec 21 · 09:00–10:30 | 1.5 | 1.5 | Authorized account and dev site for hosted checks | Host, scope and source viability |
 | P1 | Dec 21 · 10:30–13:00 | 2.5 | 4.0 | P0 layout and captured shape assumptions | Tested deterministic compiler and fixtures |
-| P2 | Dec 21 · 14:00–17:00 | 3.0 | 7.0 | P1 projections, P0 consent | Real discovery and authorized reveal |
+| P1.5 · completed locally | Dec 21 · 06:29–06:43 actual | 14 min from unused P1 time | Included in 4.0 | P1 compiler and projections | Deterministic decision detection and regression corpus |
+| P2 | Dec 21 · 14:00–17:00 | 3.0 | 7.0 | P1.5 compiler, P1 projections, P0 consent | Real discovery and authorized reveal |
 | P3 | Dec 21 · 18:00–20:30 | 2.5 | 9.5 | P2 contract | Complete, plain interactive app in Jira |
 | P4 | Dec 22 · 08:00–11:00 | 3.0 | 12.5 | P3 vertical slice | Polished design, contrast if viable |
 | P5 | Dec 22 · 11:30–13:00 | 1.5 | 14.0 | P4 green, eligible Rovo tenant | Conditional Rovo coach or reliability work |
@@ -82,11 +85,25 @@ Write automated tests for all five cutoffs and lenses, rejected weak cases, equa
 Run focused and full available tests, typecheck and build. Report real outcomes, any deviations or retrieval limitations and what P2 must integrate. Update the local handoff. No new remote services, deployment, full interactive UI or AI.
 ```
 
+## 3a. P1.5 · Deterministic Decision Intelligence · completed locally
+
+**Amendment · 21 December 2026.** The intermediate phase used time left in the original P1 block. The other rows above retain their planned times and totals. All phase IDs, time-based cuts and the six hours reserved for P6–P7 stand.
+
+**Implemented.** Compiler v2 combines a recognizable situation with an action question, a choice or evidence of a pending trade-off. It checks missing prerequisites, time pressure, conflicting reports, capacity, authority, scope and consequences. It handles nearby negation, rejects additional recaps, recognizes more recorded actions and suppresses cosmetic duplicates. See [Architecture §3](ARCHITECTURE.md#3-compile-an-honest-exercise) for the rules. The first complete qualifying timestamp group still freezes before the separate continuation check. Evidence minimums, ranking weights, five-case cap, four lenses, projections, neutral question and outcome-independent coaching remain intact.
+
+**Evidence and limits.** All 242 local tests passed, including A–E at their original cutoffs and lenses. Across 41 additional fictional threads, v2 recovered 11/13 development positives, 3/6 reviewed validation positives and 0/5 fresh blind positives. Every recovered cutoff matched and all 17 negatives were rejected. The first holdout informed a revision, so only the final eight cases were blind to that revision. Both P1 and v2 missed all five positives there. Unfamiliar phrasing, indirect timing constraints and capacity comparisons remain weaknesses. Live yield and G1 remain open. [Testing §3](TESTING.md#3-automated-matrix) describes the regression checks.
+
 ## 4. P2 · Live discovery and separate reveal · 180 min
 
 **Work** — 50 min Jira adapter, project gates and budget. 45 min session descriptors and reauthorization. 40 min resolver validation and retry receipts. 45 min integration tests and deployed smoke test. Use an adapter mock for failures plus a real host for the critical path. This is the highest-risk engineering phase.
 
 **Exit** — The same operations handle live and sample input. A re-read changed after discovery fails safely. Independently altered choices cannot overwrite a receipt. If time tightens, limit discovery to four candidates, preserve fresh checks and support fewer returned cases. Do not put all case data in a client state object.
+
+### P1.5 amendment · P2 discovery and revalidation
+
+- Measure untouched Recent and user-selected Wide results separately before staging. Record safe aggregate counts for candidates read, eligible pauses and usable continuations. Keep built-in, staged and untouched evidence separate. Search terms must never influence the pause, ranking or coaching.
+- Exercise the fixed date-bounded searches without relying solely on keyword matches. Wide already omits comment hints. For Recent, verify the existing same-window fallback under T23. The proposed six hinted plus two broader candidates remain an experiment for mock evaluation. A successful nonempty query does not trigger another search. Preserve T23, T24 and T30, including the budget for direct rechecks.
+- Use the current compiler version (2 at handoff) in session validation. Recompile authorized source data and check version and digest before serving live cases, including reveal retries. Fail closed on mismatch. Preserve the existing bridge allowlists and test the five backend samples separately from the test-only corpus.
 
 ### Fresh Codex prompt · P2
 
@@ -156,11 +173,21 @@ Otherwise implement a single same-app rovo:agent named Five Cases Coach with key
 Test category validation, blocked/disabled chat, cancellation, successful action use and two real turns on a permitted site. If launch fails by minute 55 or the agent is unreliable, remove the optional code and manifest changes you added without touching other work. Run tests, typecheck, build and Forge lint. Report the exact feature decision and evidence for P6. Do not submit, enable public sharing or claim a prize.
 ```
 
+## 7a. P5.5 · Journey and release scope
+
+Keep standalone practice independently usable after one case. P4.5 adds a single related case from the issue action. Require the [hosted return check](TESTING.md#contextual-rehearsal) before demonstrating it. P4.6 offers one optional question only on supported early evidence. P4.7 offers **Break my rule** after a qualifying reveal. A second commitment unlocks the comparison. That comparison covers P4.8 in full. No dashboard, scoring, alternative timeline or additional inference.
+
+P5 stays optional on global Review with preview and consent. Verify the actual release host before making agent claims. Keep P4 comparison and the one-case route if any optional step fails. Test each retained path on the exact candidate. Earlier development results and mocked timings do not satisfy the release gates.
+
 ## 8. P6 · Test the exact judge build · 150 min
 
 **Work** — 35 min regression and leak checks, 30 min hosted permission and failure tests, 25 min production deploy and sharing, 35 min independent link and instructions test, 25 min fixes and recheck. Confirm admin availability before starting. There is no time here for a redesigned flow.
 
 **Exit** — Record G0–G5 status, marking the video and submission parts of G5 pending until P7. Have a working installation link, production identity, feature list and test instructions. Freeze the production version. If an external admin check is blocked, preserve that exact caveat and perform the strongest safe substitute.
+
+### P1.5 amendment · P6 compiler regression
+
+Within the existing regression block, rerun [the P1.5 suite](TESTING.md#p15-decision-detection) and applicable T01–T16 on the exact judging build alongside the full release checks. Verify A–E, complete ties, negation, recap rejection, duplicate handling, hidden markers and identical early output under opposing valid endings. Compare the three cohorts separately against the P1.5 baseline. Investigate new misses, false positives or shifted cuts before freezing. Inspect built assets, source maps and the hosted pre-reveal path for fixture and future leakage. Record the compiler version and observed results. G0–G5 still require their original evidence.
 
 ### Fresh Codex prompt · P6
 

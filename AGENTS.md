@@ -16,6 +16,8 @@ The initial audience is customer operations in ordinary Jira business and softwa
 
 ## Scope rules
 
+**P4.5 amendment** — The sole live-work exception is one large `jira:issueAction` named “Practice this decision” sharing the global page’s resource and resolver. `discoverRelated({})` uses only trusted action context. Match one recent Done case in the verified project using a sanitized open summary server-side and early facts only. Bind the session to both sources and recheck both on use, reveal, retries and return. The independent application check stays in memory until explicit copy or dismissal. No Jira write, new scope or automatic handoff. Preserve standalone discovery and pairing.
+
 - Core first. One Forge Custom UI `jira:globalPage`, one resolver function, current-user Jira reads and short-lived installation-scoped KVS references. No server outside Forge, indexes, vector DB, background workers, third-party calls, new browser permissions, dashboards or Jira mutations.
 - One useful case is sufficient. Cap a set at five, show its real size and keep fictional examples separate. Never silently fill a live queue. Allow zero and offer an honest recovery action.
 - Conditional additions in order are same-project contrast and the Rovo agent. If over budget drop the agent before contrast. Preserve testing, a usable one-case flow and submission. No secondary capability purely for a badge.
@@ -62,6 +64,8 @@ Use Node.js 24.x supported by the current Forge CLI, TypeScript strict mode, npm
 - Optional Rovo requires an explicit preview, affirmative action and real verification. Use a same-app `rovo:agent` with a single read-only `modules.action` for fictional practice. The handoff includes only predefined lens, move and stance categories. No personal data or live Jira access in the action. No app dependency on chat output. Remove the entry point and prize claim if unavailable or unverified.
 
 ## Verification workflow
+
+**P1.5 amendment.** Read the marked amendments in [Implementation](IMPLEMENTATION.md) with the original phase prompts. The local compiler is version 2 at P1.5. Keep `tests/evaluation/` test-only and separate from the five backend samples. For compiler changes and P6, rerun [the decision regressions](TESTING.md#p15-decision-detection) alongside the checks below. Report each cohort separately. For P2, preserve T23 fallback conditions and measure live retrieval independently of synthetic detection results.
 
 For a new project make root commands `npm run typecheck`, `npm test` (non-watch) and `npm run build` run the appropriate packages. Respect equivalent existing scripts and report their actual names. Use clean locked installs before release. Verify current command syntax with CLI help. Run `forge lint` after building the resource. Inspect proposed scope changes manually. Never blindly apply auto-fixes. A clean local build does not prove the iframe works.
 
