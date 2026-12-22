@@ -17,12 +17,14 @@ export type Call = Omit<Choice, 'stance'> & { reason: string };
 type Answer = Call & Pick<Choice, 'stance'> & { check: string };
 type Active = { session: Session; early: EarlyCase };
 type Waiting = { request: Request; failure?: Failure; retryAt?: number };
+type Entry = { stage: 'home' } | { stage: 'error'; code: Failure['code'] };
+export type RehearsalMode = 'independent' | 'guided' | 'fictional';
 export type Screen =
-  | { stage: 'home' }
+  | Entry
   | { stage: 'verify'; session: Session; destination: 'apply' | 'close' } & Waiting
+  | { stage: 'rehearse'; mode: RehearsalMode; expiresAt: number; back: Entry | RelatedFailure }
   | { stage: 'apply'; session: Session }
   | { stage: 'close' }
-  | { stage: 'error'; code: Failure['code'] }
   | { stage: 'search'; search: DiscoverRequest } & Waiting
   | { stage: 'open'; session: Session; index: number } & Waiting
   | { stage: 'decide' } & Active
@@ -31,9 +33,26 @@ export type Screen =
   | { stage: 'review'; answer: Answer; record: Reveal } & Active
   | { stage: 'finish'; check: string; expiresAt: string };
 
-export const home: Screen = { stage: 'home' };
+export const home = { stage: 'home' } as const;
 const expired: Screen = { stage: 'error', code: 'EXPIRED' };
 const invalid: Screen = { stage: 'error', code: 'INVALID' };
+
+export function findRelated() {
+  return { stage: 'search', search: recent, request: { method: 'discoverRelated', input: {} } } as const;
+}
+
+type RelatedFailure = ReturnType<typeof findRelated> & { failure: Failure; retryAt?: number };
+
+// Rebuild only the recovery controls. Returning from practice must not restart a lookup.
+export function pausedLookup(retryAt?: number): RelatedFailure {
+  return retryAt === undefined
+    ? { ...findRelated(), failure: { ok: false, code: 'RETRY' } }
+    : { ...findRelated(), failure: { ok: false, code: 'RATE_LIMITED' }, retryAt };
+}
+
+export function rehearse(mode: RehearsalMode, back: Entry | RelatedFailure = home): Screen {
+  return { stage: 'rehearse', mode, back, expiresAt: Date.now() + 30 * 60_000 };
+}
 
 export function discover(search: DiscoverRequest): Screen {
   return { stage: 'search', search, request: { method: 'discover', input: search } };
@@ -75,6 +94,7 @@ export function advance(screen: Extract<Screen, Active>): Screen {
 }
 
 function deadline(screen: Screen) {
+  if (screen.stage === 'rehearse') return screen.expiresAt;
   if (screen.stage === 'finish') return Date.parse(screen.expiresAt);
   if ('session' in screen) return Date.parse(screen.session.expiresAt);
   return Infinity;
@@ -90,8 +110,16 @@ function receive(screen: Screen, request: Request, reply: Reply): Screen {
   // Object identity distinguishes attempts, even retries of an identical session and slot.
   if (!('request' in screen) || screen.request !== request || screen.failure) return screen;
   if (current(screen) === expired) return expired;
-  if (!reply) return invalid;
+  const lookup = screen.stage === 'search' && request.method === 'discoverRelated';
+  if (!reply || typeof reply.ok !== 'boolean') return lookup ? pausedLookup() : invalid;
   if (!reply.ok) {
+    if (reply.code === 'NO_MATCH') {
+      // Only a clean issue lookup can claim that no match was verified.
+      if (!lookup || Object.keys(reply).length !== 2) return invalid;
+      return rehearse('guided');
+    }
+    if (lookup && reply.code === 'AUTH') return { stage: 'error', code: 'AUTH' };
+    if (lookup && reply.code === 'EMPTY') return pausedLookup();
     if (reply.code === 'RATE_LIMITED') {
       const delay = Math.max(1, reply.retryAfterSeconds ?? 25);
       return { ...screen, failure: reply, retryAt: Date.now() + delay * 1000 };
@@ -103,11 +131,12 @@ function receive(screen: Screen, request: Request, reply: Reply): Screen {
   }
 
   const value = reply.value;
+  if (!value || typeof value !== 'object') return lookup ? pausedLookup() : invalid;
   if (screen.stage === 'verify' && 'verified' in value && value.verified === true) {
     return screen.destination === 'apply' ? { stage: 'apply', session: screen.session } : { stage: 'close' };
   }
   if (screen.stage === 'search' && 'sessionId' in value && value.source === screen.search.source &&
-      value.case.index === 0) {
+      value.case?.index === 0) {
     const { case: early, sessionId, source, count, expiresAt } = value;
     const related = request.method === 'discoverRelated';
     if (related && (count !== 1 || source !== 'jira')) return invalid;
@@ -120,7 +149,7 @@ function receive(screen: Screen, request: Request, reply: Reply): Screen {
     const { session, early, answer } = screen;
     return { stage: 'review', session, early, answer, record: value };
   }
-  return invalid;
+  return lookup ? pausedLookup() : invalid;
 }
 
 export type Pending = Extract<Screen, Waiting>;
@@ -179,5 +208,15 @@ export function useSession() {
     };
   }, []);
 
-  return { screen, go: (next: Screen) => setScreen(current(next)) };
+  // At most one transition per rendered search control. A user's navigation must
+  // still win if a completion was queued before this click but has not rendered.
+  let leaving = false;
+  function go(next: Screen) {
+    if (next.stage === 'search' || screen.stage === 'search' || next.stage === 'rehearse') {
+      if (leaving) return;
+      leaving = true;
+    }
+    setScreen(current(next));
+  }
+  return { screen, go };
 }

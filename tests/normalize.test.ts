@@ -103,12 +103,13 @@ it('T06 abstains on weak exchanges even on a Done issue', () => {
 });
 
 it('T06 applies inclusive Unicode thresholds for questions and uncertainty', () => {
-  const later = comment(5, 'We sent the customer a replacement.');
+  const later = comment(5, 'We shipped the customer order.');
   for (const [prefix, limit] of [
     ['Should we dispatch this order before the last collection?', 70],
     ['The revised estimate for the customer order is still pending.', 110],
   ] as const) {
     const short = (prefix + ' ').padEnd(limit - 2, 'x') + '🟠';
+    expect(compile(thread(comment(1, short + '.'), comment(5, 'We sent the customer a replacement.')))).toBeUndefined();
     expect(normalize(thread(comment(1, short)))?.entries[0]?.text).toBe(short);
     expect(compile(thread(comment(1, short), later))).toBeUndefined();
     expect(compile(thread(comment(1, short + '.'), later))?.early).toHaveLength(1);

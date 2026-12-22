@@ -50,8 +50,7 @@ export function Coach({ lens, move, stance, expiresAt }: Categories & { expiresA
     {preview && <>
       <h3 tabIndex={-1} ref={heading}>Send this message to Five Cases Coach?</h3>
       <p className="rule-line">{prompt}</p>
-      <p>Five Cases sends only these categories. Rovo may have its own context. Keep names, customer details and private notes out of chat.</p>
-      <p>Chat history lasts 30 days. If review is enabled, authorized reviewers may see transcripts, kept for 12 months by default. Chat uses Rovo credits.</p>
+      <p>Five Cases sends only the categories shown. Rovo may have other context, uses credits and may retain chats beyond visible history. Authorized reviewers may see transcripts. Use fictional details only.</p>
       <div className="actions">
         <button type="button" onClick={() => { setState('idle'); trigger.current?.focus(); }}>Cancel</button>
         <button type="button" onClick={() => void open(host)}>Open Rovo</button>

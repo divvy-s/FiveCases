@@ -1,6 +1,6 @@
 import { Component, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { discover, examples, home, recent, useSession, type Screen } from './session';
-import { FailurePage, Loading } from './Recovery';
+import { FailurePage, Loading, SearchWait, searchLabel } from './Recovery';
 import { Practice, Wordmark } from './Practice';
 import { Related } from './Related';
 
@@ -26,11 +26,17 @@ function Start({ go }: { go: (screen: Screen) => void }) {
 }
 
 export function App({ related = false }: { related?: boolean }) {
+  // Changing host origin discards the previous operation and its local session.
+  return <PracticeView key={related ? 'issue' : 'page'} related={related} />;
+}
+
+function PracticeView({ related }: { related: boolean }) {
   const { screen, go } = useSession();
   const main = useRef<HTMLElement>(null);
   const failure = 'failure' in screen ? screen.failure?.code : undefined;
   const request = 'request' in screen ? screen.request : undefined;
   const busy = !!request && !failure;
+  const lookup = screen.stage === 'search' && !screen.failure ? screen : undefined;
   useLayoutEffect(() => {
     main.current?.querySelector('h1')?.focus({ preventScroll: true });
     if (window.scrollY) window.scrollTo(0, 0);
@@ -44,20 +50,33 @@ export function App({ related = false }: { related?: boolean }) {
       }
     }}>
     {!('early' in screen) && <header><Wordmark /></header>}
-    <div className="sr" role="status">{busy ? screen.stage === 'reveal' ? 'Checking the record' : 'Loading cases' :
-      failure ? 'Request stopped' : screen.stage === 'review' ? 'Record revealed' :
-      screen.stage === 'decide' ? 'Case ready' : screen.stage === 'reconsider' ? 'Call locked' : ''}</div>
-    {'early' in screen ? <Practice screen={screen} go={go} /> :
-      related ? <Related screen={screen} go={go} /> :
-      screen.stage === 'home' ? <Start go={go} /> :
-      screen.stage === 'error' ? <FailurePage code={screen.code} go={go} /> :
-      screen.stage === 'finish' ? <section className="panel intro">
-        <h1 tabIndex={-1}>One thing to take with you</h1>
-        <p className="excerpt">{screen.check}</p>
-        <p>Check current policy before acting on real work.</p>
-        <button className="primary" onClick={() => go(home)}>Return to start</button>
-      </section> : screen.stage === 'search' || screen.stage === 'open' ?
-        <Loading screen={screen} go={go} /> : null}
+    <div className={lookup ? 'lookup panel intro' : undefined}>
+      <div className={lookup ? undefined : 'sr'} role="status" aria-live="polite" aria-atomic="true">
+        {lookup ? <h1 tabIndex={-1}>{searchLabel(lookup)}</h1> : busy ? screen.stage === 'reveal' ? 'Checking the record' : 'Loading cases' :
+        failure ? 'Request stopped' : screen.stage === 'review' ? 'Record revealed' :
+        screen.stage === 'decide' ? 'Case ready' : screen.stage === 'reconsider' ? 'Call locked' : ''}</div>
+      <div aria-busy={!!lookup}>
+        {lookup ? <div className="lookup-art" aria-hidden="true">
+          <div className="lookup-track" />
+          <div className="lookup-line" />
+          <div className="lookup-line" />
+        </div> :
+          'early' in screen ? <Practice screen={screen} go={go} /> :
+          related ? <Related screen={screen} go={go} /> :
+          screen.stage === 'home' ? <Start go={go} /> :
+          screen.stage === 'error' ? <FailurePage code={screen.code} go={go} /> :
+          screen.stage === 'finish' ? <section className="panel intro">
+            <h1 tabIndex={-1}>Your check from the hypothetical.</h1>
+            <p>Does it still fit now that the clue is back?</p>
+            <p className="excerpt">{screen.check}</p>
+            <small>With one clue, the text stayed visible. Its original reliability is restored.</small>
+            <p>Check current policy before acting on real work.</p>
+            <button className="primary" onClick={() => go(home)}>Return to start</button>
+          </section> : screen.stage === 'search' || screen.stage === 'open' ?
+            <Loading screen={screen} go={go} /> : null}
+      </div>
+      {lookup && <SearchWait key={searchLabel(lookup)} screen={lookup} go={go} />}
+    </div>
   </main>;
 }
 

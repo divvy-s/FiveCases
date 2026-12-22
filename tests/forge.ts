@@ -26,7 +26,7 @@ export const http = (status: number, body: unknown = {}) => ({
 });
 
 export function normal(path: string) {
-  if (path.endsWith('search/jql')) return ok({ issues: [issue] });
+  if (path.endsWith('search/jql')) return ok({ issues: [issue], isLast: true });
   if (path.includes('/comment?')) return ok(page);
   if (path.includes('/project/')) return ok(issue.fields.project);
   if (path.includes('/issue/')) return ok(issue);
@@ -76,7 +76,7 @@ export function relatedReads(path: string) {
 export function pairReads(path: string) {
   const b = samples[1];
   const other = { ...b.issue, key: 'HIDDEN-13' };
-  if (path.endsWith('search/jql')) return ok({ issues: [issue, other] });
+  if (path.endsWith('search/jql')) return ok({ issues: [issue, other], isLast: true });
   if (path.includes('/issue/' + other.id)) return ok(path.includes('/comment?') ? b.page : other);
   return relatedReads(path);
 }

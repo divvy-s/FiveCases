@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
+import { Rehearsal } from './Rehearsal';
 import { messages, Retry } from './Recovery';
-import { home, recent, verify, type Screen } from './session';
+import { findRelated, pausedLookup, rehearse, verify, type Screen } from './session';
 
 type Go = (screen: Screen) => void;
 
@@ -31,9 +32,9 @@ function Apply({ screen, go }: { screen: Extract<Screen, { stage: 'apply' }>; go
   }
   return <>
     <strong className="accent">Current issue</strong>
-    <h1 tabIndex={-1}><label htmlFor="application">What still needs checking here?</label></h1>
-    <p id="privacy">Name one fact to verify independently before acting on this issue.
-      Nothing is posted to Jira. Closing clears this draft. Anything you copy stays on your clipboard.</p>
+    <h1 tabIndex={-1}><label htmlFor="application">What might be different here? Name one fact to verify.</label></h1>
+    <p id="privacy">Nothing is posted to Jira. Going back or closing clears this draft.
+      Copy only if you want to keep it on your clipboard.</p>
     <textarea ref={field} id="application" rows={4} autoComplete="off" autoCorrect="off" spellCheck={false}
       aria-describedby="privacy counter" value={draft}
       onChange={event => { setDraft(event.target.value); setStatus(''); }} />
@@ -47,33 +48,54 @@ function Apply({ screen, go }: { screen: Extract<Screen, { stage: 'apply' }>; go
 }
 
 export function Related({ screen, go }: { screen: Exclude<Screen, { early: unknown }>; go: Go }) {
+  const close = () => go({ stage: 'close' });
+  if (screen.stage === 'rehearse') {
+    return <Rehearsal mode={screen.mode} leave={() => go(screen.back)} close={close} />;
+  }
   if (screen.stage === 'close') return <Closing />;
   if (screen.stage === 'apply') return <section className="panel intro"><Apply screen={screen} go={go} /></section>;
-  const pending = screen.stage === 'search' || screen.stage === 'verify' || screen.stage === 'open' ? screen : undefined;
-  const code = screen.stage === 'error' ? screen.code : pending?.failure?.code;
-  const empty = code === 'EMPTY';
-  const title = empty ? 'No related decision found' : code ? 'Practice paused' :
-    pending ? pending.stage === 'search' ? 'Looking for a related decision…' :
-      pending.stage === 'open' ? 'Opening the next case…' : 'Checking the records…' :
-      'Practice this decision';
-  return <section className="panel intro">
-    <h1 tabIndex={-1}>{title}</h1>
-    {screen.stage === 'home' && <>
-      <p>Use one past decision from this project to decide what to check on your open issue.</p>
-      <p>We match on this issue’s summary. All clues come from the past discussion.
-        Notes stay in this tab and clear on refresh or close. Five Cases never writes to Jira.</p>
-    </>}
-    {code && <p role="alert">{empty ?
-      'Close this window and open Five Cases from Apps for standalone practice.' :
-      code === 'UNAVAILABLE' ? 'This issue must still be open. Either record or your access may have changed.' :
-      messages[code]}</p>}
+  if (screen.stage === 'home') return <section className="panel intro">
+    <h1 tabIndex={-1}>Practice this decision</h1>
+    <p>Use this issue’s summary to find a past decision in this project, or test your next move using only your own choices.</p>
     <div className="actions">
-      {screen.stage === 'home' && <button className="primary" onClick={() => go({
-        stage: 'search', search: recent, request: { method: 'discoverRelated', input: {} },
-      })}>Find a related case</button>}
-      {pending && code && !empty && <Retry screen={pending} go={go} />}
-      {(screen.stage === 'error' || empty) && <button onClick={() => go(home)}>Start over</button>}
-      <button onClick={() => go({ stage: 'close' })}>Close</button>
+      <button className="primary" onClick={() => go(findRelated())}>Find a related case</button>
+      <button onClick={() => go(rehearse('independent'))}>Rehearse without history</button>
+      <button className="plain" onClick={close}>Close</button>
+    </div>
+    <small>Notes stay in this tab and clear on refresh or close. Five Cases never writes to Jira.</small>
+  </section>;
+  if (screen.stage === 'error') return <section className="panel intro">
+    <h1 tabIndex={-1}>Practice paused</h1>
+    <p role="alert">{screen.code === 'UNAVAILABLE'
+      ? 'We couldn’t verify access. The issue may be closed or unsupported, or a record may have changed.'
+      : messages[screen.code]}</p>
+    <div className="actions">
+      <button onClick={() => go(rehearse('fictional', screen))}>Try a fictional exercise</button>
+      <button onClick={close}>Close</button>
+    </div>
+  </section>;
+  if (screen.stage === 'search' && screen.failure) {
+    const { failure, retryAt } = screen;
+    return <section className="panel intro">
+      <h1 tabIndex={-1}>Practice this decision</h1>
+      <p role="alert">We couldn’t check history.{failure.code === 'RATE_LIMITED' && ' Requests are temporarily limited.'}</p>
+      <div className="actions">
+        <button onClick={() => go(rehearse('independent', pausedLookup(retryAt)))}>
+          Rehearse without history
+        </button>
+        <Retry screen={screen} go={go} />
+        <button onClick={close}>Close</button>
+      </div>
+    </section>;
+  }
+  if (screen.stage !== 'verify' && screen.stage !== 'open') return null;
+  return <section className="panel intro">
+    <h1 tabIndex={-1}>{screen.failure ? 'Practice paused' :
+      screen.stage === 'open' ? 'Opening the next case…' : 'Checking the records…'}</h1>
+    {screen.failure && <p role="alert">{messages[screen.failure.code]}</p>}
+    <div className="actions">
+      {screen.failure && <Retry screen={screen} go={go} />}
+      <button onClick={close}>Close</button>
     </div>
   </section>;
 }

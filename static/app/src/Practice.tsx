@@ -8,7 +8,7 @@ import { questionsFor } from './investigation';
 import { Recovery } from './Recovery';
 import { Coach } from './Coach';
 
-const moves = [
+export const moves = [
   ['act', 'Act', 'Go ahead with the proposed step'],
   ['verify', 'Verify', 'Check one more fact first'],
   ['hold', 'Hold', 'Pause the action for now'],
@@ -76,7 +76,7 @@ function Review({ screen, go }: { screen: Extract<CaseScreen, { stage: 'review' 
     </section>}
     {session.related && <div className="actions">
       <button type="button" className="primary" onClick={() => go(verify(session, 'apply'))}>
-        Apply to this issue
+        Plan my next check
       </button>
     </div>}
     {early.index === 0 && <RuleOffer conditions={screen.record.conditions ?? []} initial={answer.move}
@@ -198,7 +198,7 @@ function CaseForm({ screen, go, pinHeight }: Props & { pinHeight: RefObject<numb
               setQuestions(undefined);
             }}>See all available evidence</button>
             <button type="button" className="plain" onClick={() => leave('skip')}>
-              {session.related && session.rule ? 'Skip and apply to this issue' : 'Skip this case'}
+              {session.related && session.rule ? 'Skip and plan my next check' : 'Skip this case'}
             </button>
           </div>
         </section> : <section className="panel response">
@@ -237,7 +237,7 @@ function CaseForm({ screen, go, pinHeight }: Props & { pinHeight: RefObject<numb
             {decide && <small>You’ll test your call before seeing the later record.</small>}
             <div className="actions">
               <button type="button" className="plain" onClick={() => leave('skip')}>
-                {session.related && session.rule ? 'Skip and apply to this issue' : 'Skip this case'}
+                {session.related && session.rule ? 'Skip and plan my next check' : 'Skip this case'}
               </button>
               <button type="submit" className="primary">{decide ? 'Lock my call' : 'Reveal the record'}</button>
             </div>

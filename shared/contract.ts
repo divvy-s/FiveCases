@@ -42,7 +42,7 @@ export type Discovery = Readonly<{
 export type Result<T> =
   | Readonly<{ ok: true; value: T }>
   | Readonly<{ ok: false; code: 'RATE_LIMITED'; retryAfterSeconds?: number }>
-  | Readonly<{ ok: false; code: 'EMPTY' | 'AUTH' | 'UNAVAILABLE' | 'EXPIRED' | 'RETRY' | 'INVALID' | 'CONFLICT' }>;
+  | Readonly<{ ok: false; code: 'NO_MATCH' | 'EMPTY' | 'AUTH' | 'UNAVAILABLE' | 'EXPIRED' | 'RETRY' | 'INVALID' | 'CONFLICT' }>;
 
 export type CaseMethods = {
   discoverRelated: (input: Record<string, never>) => Result<Discovery>;

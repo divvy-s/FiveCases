@@ -8,6 +8,7 @@
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "prepare:encoder": "node dev/ordinary/prepare.mjs",
     "build": "vite build static/app --base=./",
     "dev": "vite static/app --host 127.0.0.1"
   },

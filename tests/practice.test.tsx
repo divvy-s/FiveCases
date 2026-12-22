@@ -3,8 +3,9 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { App } from '../static/app/src/App';
+import { compile } from '../src/domain/compiler';
 import { samples } from '../src/fixtures/threads';
-import { action, actionContext, host, invoke, issue, normal, now, ok, origin, pairReads, relatedReads, storage } from './forge';
+import { action, actionContext, host, http, invoke, issue, normal, now, ok, origin, pairReads, relatedReads, storage } from './forge';
 import { comment, thread } from './threads';
 import { carrier, deadline, investigationThread, paused, released, situation } from './investigation';
 
@@ -12,6 +13,8 @@ const bridge = vi.hoisted(() => ({ send: vi.fn(), open: vi.fn(), close: vi.fn() 
 const rovo = vi.hoisted(() => ({ isEnabled: vi.fn(), open: vi.fn() }));
 vi.mock('@forge/bridge', () => ({ makeInvoke: () => bridge.send, router: { open: bridge.open }, view: { close: bridge.close }, rovo }));
 
+const fictional = 'Try one fictional case';
+const searchLimit = 'This search checks up to eight Done items. We need a choice and a later update.';
 const reason = '<b>ReasonCanary</b> 🚲';
 const check = 'CheckCanary <img src=x>';
 const secret = /ReasonCanary|CheckCanary|ApplicationCanary|RuleCanary|RevisionCanary|physical dispatch/;
@@ -21,10 +24,12 @@ const click = (name: string) => fireEvent.click(button(name));
 const radio = (name: RegExp) => fireEvent.click(screen.getByRole('radio', { name }));
 const write = (value: string) => fireEvent.change(screen.getByRole('textbox'), { target: { value } });
 const html = () => document.body.innerHTML;
-const decide = () => screen.findByText('What would you do next?');
+const decide = () => screen.findByText('What would you do next?', {}, { timeout: 3000 });
 const review = () => screen.findByText('Check your reasoning');
 
 beforeEach(() => {
+  // jsdom has a different Uint8Array constructor. The backend reads native Node Buffers.
+  vi.stubGlobal('Uint8Array', Object.getPrototypeOf(Buffer));
   bridge.send.mockImplementation(invoke);
   render(<App />);
   expect(bridge.send).not.toHaveBeenCalled();
@@ -36,6 +41,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   expect(bytes).not.toMatch(secret);
+  expect(bytes).not.toMatch(/DiscardCanary|Independent next check|Independent reason/);
 });
 
 function mountRelated(read = relatedReads) {
@@ -81,10 +87,10 @@ it.each(['keep', 'change'])('completes one related case by keyboard with %s and 
     sessionId: expect.any(String), index: 0, move: 'verify', pin: 'E2', stance,
   }]);
   await user.keyboard('{Tab}{Tab}');
-  onlyPrimary('Apply to this issue');
-  expect(document.activeElement).toBe(button('Apply to this issue'));
+  onlyPrimary('Plan my next check');
+  expect(document.activeElement).toBe(button('Plan my next check'));
   await user.keyboard('{Enter}');
-  const field = await screen.findByRole('textbox', { name: 'What still needs checking here?' });
+  const field = await screen.findByRole('textbox', { name: 'What might be different here? Name one fact to verify.' });
   expect(screen.getByText('Current issue')).toBeTruthy();
   onlyPrimary('Back to issue');
   expect(field).toHaveProperty('value', '');
@@ -104,12 +110,73 @@ it.each(['keep', 'change'])('completes one related case by keyboard with %s and 
 
 it('closes an unrelated open issue without offering a past case or examples', async () => {
   startRelated(withSummary('Schedule the sales training workshop next week'));
-  await screen.findByText('No related decision found');
-  expect(html()).not.toMatch(/Past Jira discussion|Apply to this issue|Break my rule|Rovo|example|HIDDEN/);
+  await screen.findByText('No close match in the history checked.');
+  await decide();
+  expect(html()).not.toMatch(/Past Jira discussion|Plan my next check|Break my rule|Rovo|example|HIDDEN/);
   expect(storage.size).toBe(0);
   click('Close');
   await waitFor(() => expect(bridge.close).toHaveBeenCalledWith());
   expect(bridge.send.mock.calls).toEqual([['discoverRelated', {}]]);
+});
+
+it('reaches a private check after a complete search with no Done issues and closes without a session', async () => {
+  startRelated(path => path.endsWith('search/jql') ? ok({ issues: [], isLast: true }) : relatedReads(path));
+  await screen.findByText('No close match in the history checked.');
+  const reads = host.request.mock.calls.length;
+  expect(host.request.mock.calls.filter(([path]) => path.endsWith('search/jql'))).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: /^Verify/ }));
+  click('There is time to wait');
+  click('Keep my move');
+  expect(screen.getByText(/latest safe time/)).toBeTruthy();
+  write(check);
+  click('Back to issue');
+  await waitFor(() => expect(bridge.close).toHaveBeenCalledWith());
+  expect(html()).not.toMatch(secret);
+  expect(host.request).toHaveBeenCalledTimes(reads);
+  expect(bridge.send.mock.calls).toEqual([['discoverRelated', {}]]);
+  expect(storage.size).toBe(0);
+  expect(rovo.isEnabled).not.toHaveBeenCalled();
+});
+
+it('offers an explicit retry or independent exercise on an incomplete comment page', async () => {
+  startRelated(path => path.includes('/comment?')
+    ? ok({ startAt: 0, total: 3, maxResults: 3, comments: [] }) : relatedReads(path));
+  await screen.findByText('We couldn’t check history.');
+  expect(button('Try again')).toBeTruthy();
+  expect(screen.queryByText(/No close match/)).toBeNull();
+  click('Rehearse without history');
+  await decide();
+  expect(bridge.send.mock.calls).toEqual([['discoverRelated', {}]]);
+  expect(storage.size).toBe(0);
+});
+
+it('drops a related case on revocation during reveal and allows only fictional practice or exit', async () => {
+  startRelated();
+  await decide();
+  choose();
+  host.request.mockReturnValue(http(403));
+  click('Reveal the record');
+  await screen.findByText(/couldn’t verify access/);
+  expect(html()).not.toMatch(/Canary|dashboard|pickup scan|both parcels|HIDDEN/);
+  expect(screen.getAllByRole('button')).toEqual([button('Try a fictional exercise'), button('Close')]);
+  click('Try a fictional exercise');
+  expect(screen.getByText('Fictional exercise')).toBeTruthy();
+  expect(bridge.send.mock.calls.map(([method]) => method)).toEqual(['discoverRelated', 'reveal']);
+});
+
+it('keeps the related commitment for an explicit identical reveal retry', async () => {
+  startRelated();
+  await decide();
+  choose();
+  bridge.send.mockRejectedValueOnce(new Error('LaterCanary'));
+  click('Reveal the record');
+  await screen.findByText('Retry same submission');
+  expect(screen.getByText(check)).toBeTruthy();
+  expect(html()).not.toMatch(ending);
+  expect(screen.queryByText('Rehearse without history')).toBeNull();
+  click('Retry same submission');
+  await review();
+  expect(bridge.send.mock.calls[2]).toEqual(bridge.send.mock.calls[1]);
 });
 
 it('clears the check even if the host rejects closing the action', async () => {
@@ -125,15 +192,15 @@ async function application() {
   startRelated();
   await decide();
   expect(screen.getByText('Case 1 of 1')).toBeTruthy();
-  expect(html()).not.toMatch(/OriginCanary|both parcels|HIDDEN|Apply to this issue/);
+  expect(html()).not.toMatch(/OriginCanary|both parcels|HIDDEN|Plan my next check/);
   choose();
   click('Reveal the record');
   await review();
   expect(screen.getByText(/both parcels arrived/)).toBeTruthy();
   expect(html()).not.toMatch(/Open HIDDEN|Next case|supported exception|Break my rule/);
   expect(rovo.isEnabled).not.toHaveBeenCalled();
-  click('Apply to this issue');
-  const field = await screen.findByRole('textbox', { name: 'What still needs checking here?' });
+  click('Plan my next check');
+  const field = await screen.findByRole('textbox', { name: 'What might be different here? Name one fact to verify.' });
   expect(html()).not.toMatch(secret);
   expect((field as HTMLTextAreaElement).value).toBe('');
   write('ApplicationCanary');
@@ -161,15 +228,35 @@ it('copies only on request, selects on denial, checks both records again and clo
   expect(bridge.open).not.toHaveBeenCalled();
 });
 
+it('clears an overlong draft immediately while return is pending and rechecks on retry', async () => {
+  await application();
+  write('ApplicationCanary' + '🚲'.repeat(224));
+  expect(screen.getByText('241 / 240 characters')).toBeTruthy();
+  expect(button('Copy')).toHaveProperty('disabled', true);
+  const pending = pendingReply();
+  bridge.send.mockReturnValueOnce(pending.promise);
+  click('Back to issue');
+  expect(html()).not.toMatch(secret);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(bridge.close).not.toHaveBeenCalled();
+  await act(async () => pending.resolve({ ok: false, code: 'RETRY' }));
+  expect(html()).not.toMatch(secret);
+  click('Retry');
+  await waitFor(() => expect(bridge.close).toHaveBeenCalledWith());
+  expect(bridge.send.mock.calls.at(-1)).toEqual(['checkRelated', {
+    sessionId: expect.any(String), index: 0,
+  }]);
+  expect(html()).not.toMatch(secret);
+});
+
 it('clears a live draft on return failure without closing over changed evidence', async () => {
   await application();
   host.request.mockImplementation(normal);
   click('Back to issue');
-  await screen.findByText('Start over');
+  await screen.findByText('Try a fictional exercise');
   expect(html()).not.toMatch(secret);
   expect(bridge.close).not.toHaveBeenCalled();
-  click('Start over');
-  expect(button('Find a related case')).toBeTruthy();
+  expect(screen.queryByText('Find a related case')).toBeNull();
 });
 
 it('clears a local draft when the host hides the page', async () => {
@@ -197,12 +284,13 @@ it('cancels an outstanding search without accepting a stale response', async () 
   expect(html()).not.toMatch(/dashboard|Verify/);
 });
 
-it('offers standalone guidance with no automatic sample or navigation', async () => {
+it('treats an unexpected EMPTY as incomplete without automatic sample or navigation', async () => {
   bridge.send.mockResolvedValueOnce({ ok: false, code: 'EMPTY' });
   startRelated();
-  await screen.findByText(/standalone practice/);
+  await screen.findByText(/couldn’t check history/);
+  expect(button('Try again')).toBeTruthy();
   expect(bridge.send).toHaveBeenCalledTimes(1);
-  expect(html()).not.toMatch(/Try examples|Search older/);
+  expect(html()).not.toMatch(/Try examples|Try one fictional case|Search older/);
   click('Close');
   await waitFor(() => expect(bridge.close).toHaveBeenCalledOnce());
 });
@@ -244,16 +332,18 @@ it('previews the exact fixed message, restores focus on Cancel and opens only on
   expect(screen.getByText('Optional · Try a fictional variation')).toBeTruthy();
   click(coach);
   const prompt = 'Give me a fictional practice case. Lens repeat, move verify, response keep. Ask one question.';
-  expect(screen.getByText(prompt)).toBeTruthy();
-  expect(screen.getByText(/30 days.*review.*12 months/)).toBeTruthy();
-  expect(screen.getByText(/own context/)).toBeTruthy();
+  const notice = screen.getByText('Five Cases sends only the categories shown. Rovo may have other context, uses credits and may retain chats beyond visible history. Authorized reviewers may see transcripts. Use fictional details only.');
+  expect(screen.getByText(prompt).compareDocumentPosition(notice) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(notice.compareDocumentPosition(button('Open Rovo')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(html()).not.toMatch(/30 days|12 months|28 days/);
+  expect(rovo.open).not.toHaveBeenCalled();
   expect(document.activeElement).toBe(screen.getByText(/Send this message/));
   click('Cancel');
   expect(document.activeElement).toBe(button(coach));
   expect(rovo.open).not.toHaveBeenCalled();
   click(coach);
   click('Open Rovo');
-  expect(rovo.open.mock.calls).toEqual([[{
+  expect(rovo.open.mock.calls).toStrictEqual([[{
     type: 'forge', agentName: 'Five Cases Coach', agentKey: 'five-cases-coach', prompt,
   }]]);
   click('Finish');
@@ -262,11 +352,36 @@ it('previews the exact fixed message, restores focus on Cancel and opens only on
   expect(screen.getByText(check)).toBeTruthy();
 });
 
+it('sends only the current categories after a rule comparison and treats launch resolution as a return to idle', async () => {
+  rovo.isEnabled.mockResolvedValue(true);
+  rovo.open.mockResolvedValue(undefined);
+  click('Try five examples');
+  await offer();
+  click('Test this rule');
+  await secondReview();
+  await screen.findByRole('button', { name: coach });
+  const debrief = document.body.textContent;
+  click(coach);
+  const prompt = 'Give me a fictional practice case. Lens repeat, move verify, response unsure. Ask one question.';
+  expect(screen.getByText(prompt)).toBeTruthy();
+  expect(rovo.open).not.toHaveBeenCalled();
+  click('Open Rovo');
+  await waitFor(() => expect(button(coach)).toHaveProperty('disabled', false));
+  expect(rovo.open.mock.calls).toStrictEqual([[{
+    type: 'forge', agentName: 'Five Cases Coach', agentKey: 'five-cases-coach', prompt,
+  }]]);
+  expect(document.body.textContent).toBe(debrief);
+  expect(screen.getByRole('textbox')).toHaveProperty('value', 'RevisionCanary');
+  click('Finish now');
+  expect(screen.getByText('Independent next check')).toBeTruthy();
+});
+
 it.each(['disabled', 'rejected', 'unexpected'])('keeps review usable with %s capability', async mode => {
   if (mode === 'rejected') rovo.isEnabled.mockRejectedValue(Error('unavailable'));
   else rovo.isEnabled.mockResolvedValue(mode === 'disabled' ? false : 'true');
   await coachReview();
   expect(html()).not.toMatch(/Rovo/);
+  expect(rovo.open).not.toHaveBeenCalled();
   click('Finish');
   expect(screen.getByText(check)).toBeTruthy();
 });
@@ -407,25 +522,25 @@ it('does not offer a challenge or fill an unmatched live set with examples', asy
   expect(bridge.send).toHaveBeenCalledTimes(2);
 });
 
-it.each(['first', 'skip', 'both'])('can apply in the issue action after %s with a reserved challenger', async path => {
+it.each(['first', 'skip', 'both'])('can plan a check in the issue action after %s with a reserved challenger', async path => {
   startRelated(pairReads);
   await offer();
-  onlyPrimary('Apply to this issue');
+  onlyPrimary('Plan my next check');
   expect(screen.getByText('Case 1 of 1')).toBeTruthy();
   expect(html()).not.toMatch(/pickup scan|both parcels|Next case|Open HIDDEN/);
-  if (path === 'first') click('Apply to this issue');
+  if (path === 'first') click('Plan my next check');
   else {
     click('Test this rule');
     await screen.findByText('Case 2 of 2');
     expect(html()).not.toMatch(/label voided|both parcels|Canary|What changed/);
-    if (path === 'skip') click('Skip and apply to this issue');
+    if (path === 'skip') click('Skip and plan my next check');
     else {
       await secondReview();
       expect(html()).not.toMatch(/Next case|Open HIDDEN/);
-      click('Apply to this issue');
+      click('Plan my next check');
     }
   }
-  const field = await screen.findByRole('textbox', { name: 'What still needs checking here?' });
+  const field = await screen.findByRole('textbox', { name: 'What might be different here? Name one fact to verify.' });
   expect(field).toHaveProperty('value', '');
   expect(html()).not.toMatch(/Canary|pickup scan|label voided|What changed|Independent/);
   click('Back to issue');
@@ -516,8 +631,8 @@ it('offers a direct bypass in the issue action without changing its rechecks or 
   expect(host.request).toHaveBeenCalledTimes(reads);
   click('Reveal the record');
   await review();
-  click('Apply to this issue');
-  await screen.findByRole('textbox', { name: 'What still needs checking here?' });
+  click('Plan my next check');
+  await screen.findByRole('textbox', { name: 'What might be different here? Name one fact to verify.' });
   expect(bridge.send.mock.calls.map(([method]) => method)).toEqual(['discoverRelated', 'reveal', 'checkRelated']);
   expect(html()).not.toContain(situation);
 });
@@ -602,7 +717,8 @@ it('keeps a long, negated implicit report intact when only its reliability chang
     'and the depot schedule but the warehouse desk is still waiting for a reply from the driver. ' +
     'The carrier has not confirmed collection of the first parcel and the dispatch desk cannot tell ' +
     'whether the original delivery is still in transit.';
-  const page = thread(comment(1, report), comment(2, 'The depot confirmed a delay. LaterCanary')).page;
+  expect(compile(thread(comment(1, report), comment(2, 'The depot confirmed a delay. LaterCanary')))).toBeUndefined();
+  const page = thread(comment(1, report), comment(2, 'The depot paused the replacement shipment. LaterCanary')).page;
   host.request.mockImplementation((path: string) => path.includes('/comment?') ? ok(page) : normal(path));
   click('Find a case');
   await decide();
@@ -651,20 +767,82 @@ it('keeps the selected row in place while removing its text until the reveal suc
   expect(screen.getByText('Restored')).toBeTruthy();
 });
 
+it('offers one fictional case first on empty Recent, then returns to a fresh live search', async () => {
+  const user = userEvent.setup();
+  host.request.mockReturnValueOnce(ok({ issues: [] })).mockReturnValueOnce(ok({ issues: [] }));
+  click('Find a case');
+  await screen.findByText(searchLimit);
+  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  onlyPrimary(fictional);
+  await user.tab();
+  expect(document.activeElement).toBe(button(fictional));
+  expect(bridge.send.mock.calls).toEqual([['discover', { source: 'jira', window: 'recent' }]]);
+  await user.keyboard('{Enter}');
+  await decide();
+  expect(bridge.send).toHaveBeenLastCalledWith('discover', { source: 'sample', window: 'recent' });
+  expect(screen.getByText('Fictional example')).toBeTruthy();
+  choose();
+  radio(/Change my call/);
+  click('Reveal the record');
+  await review();
+  expect(screen.getByText('Original record restored')).toBeTruthy();
+  expect(screen.getByText(/pickup scan/)).toBeTruthy();
+  click('Finish now');
+  expect(screen.getByRole('heading', { name: 'Your check from the hypothetical.' })).toBe(document.activeElement);
+  expect(screen.getByText('Does it still fit now that the clue is back?')).toBeTruthy();
+  expect(screen.getAllByText(check)).toHaveLength(1);
+  expect(html()).not.toMatch(/ReasonCanary|pickup scan|both parcels/);
+  expect(screen.queryByRole('textbox')).toBeNull();
+  click('Return to start');
+  expect(button('Try five examples')).toBeTruthy();
+  expect(html()).not.toMatch(secret);
+  click('Find a case');
+  await screen.findByText('Recorded in Jira');
+  expect(html()).not.toMatch(secret);
+  expect(screen.getByRole('textbox')).toHaveProperty('value', '');
+});
+
+it.each([
+  [http(403), /no longer available/],
+  [http(429), /temporarily limited/],
+  [ok({ issues: [], errors: { comment: 'PartialCanary' } }), /couldn’t check/],
+] as const)('keeps failed searches distinct from empty results %#', async (response, message) => {
+  host.request.mockReturnValueOnce(response);
+  click('Find a case');
+  expect((await screen.findByText(message)).getAttribute('role')).toBe('alert');
+  expect(html()).not.toMatch(/No usable case|PartialCanary|Search older work|Try one fictional case/);
+  expect(screen.queryByText(searchLimit)).toBeNull();
+  expect(bridge.send).toHaveBeenCalledTimes(1);
+  expect(host.request).toHaveBeenCalledTimes(1);
+});
+
+it('explains incomplete exclusions without claiming there were zero Jira results', async () => {
+  host.request.mockImplementation((path: string) => path.includes('/comment?')
+    ? ok({ ...samples[0].page, total: 25 }) : normal(path));
+  click('Find a case');
+  await screen.findByText(searchLimit);
+  expect(screen.getByText('No usable case found')).toBeTruthy();
+  expect(screen.getByText(/skip incomplete discussions/)).toBeTruthy();
+  expect(html()).not.toMatch(/pickup scan|both parcels/);
+});
+
 it('rejects routine updates, searches older only on demand and opens five examples without Jira', async () => {
   const routine = thread(comment(1, 'The weekly report was sent to the client.'),
     comment(2, 'The customer received a copy of the weekly report.')).page;
   host.request.mockImplementation((path: string) => path.includes('/comment?') ? ok(routine) : normal(path));
   click('Find a case');
   await screen.findByText('Search older work');
+  expect(screen.getByText(searchLimit).getAttribute('role')).toBe('status');
+  onlyPrimary(fictional);
   expect(html()).not.toMatch(/weekly report|broad|score|signal|targeted/i);
   expect(bridge.send).toHaveBeenCalledTimes(1);
   click('Search older work');
-  await screen.findByText(/enough detail/);
+  await screen.findByText(searchLimit);
+  onlyPrimary(fictional);
   expect(bridge.send).toHaveBeenLastCalledWith('discover', { source: 'jira', window: 'wide' });
   expect(screen.queryByText('Search older work')).toBeNull();
   host.request.mockClear();
-  click('Try examples');
+  click(fictional);
   await lock();
   expect(screen.getByText('Case 1 of 5')).toBeTruthy();
   expect(screen.getByText('Fictional example')).toBeTruthy();
@@ -692,8 +870,14 @@ it('rejects routine updates, searches older only on demand and opens five exampl
   click('Reveal the record');
   await review();
   expect(screen.getByText(/You chose Act.*unconfirmed report/)).toBeTruthy();
+  expect(screen.getByText('Original record restored')).toBeTruthy();
+  expect(screen.getByText('Restored').closest('li')?.textContent).toContain('supplier request');
+  expect(screen.queryByText('Imagine E1 is unconfirmed.')).toBeNull();
+  expect(document.querySelector('.what-if')).toBeNull();
   click('Finish');
   expect(screen.getByText('Confirm available capacity')).toBeTruthy();
+  expect(screen.getByText('With one clue, the text stayed visible. Its original reliability is restored.')).toBeTruthy();
+  expect(html()).not.toMatch(/supplier request|This date matters/);
   expect(html()).not.toMatch(secret);
   expect(host.request).not.toHaveBeenCalled();
 });
@@ -824,7 +1008,7 @@ it('confirms skipping a draft, restores focus on cancel and never resurrects an 
     click('Skip this case');
   }
   expect(button('Find a case')).toBeTruthy();
-  expect(html()).not.toMatch(/Canary|One thing to take/);
+  expect(html()).not.toMatch(/Canary|Your check from the hypothetical/);
 });
 
 it.each(['pagehide', 'pageshow', 'popstate'])('clears on %s without confirmation', async event => {
@@ -882,6 +1066,8 @@ it('offers a manual retry after consent failure and clears the record on a chang
   bridge.send.mockRejectedValueOnce(Object.assign(new Error('LaterCanary'), { name: 'NEEDS_AUTHENTICATION_ERR' }));
   click('Find a case');
   await screen.findByText(/permission to read Jira/);
+  expect(screen.queryByText(searchLimit)).toBeNull();
+  onlyPrimary('Retry');
   expect(html()).not.toMatch(ending);
   click('Retry');
   await lock();

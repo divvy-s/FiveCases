@@ -43,6 +43,20 @@ export class Budget {
   private readonly end = this.start + 18_000;
   readonly scanEnd = this.start + 10_000;
 
+  private coldOverrun = 0;
+  readonly coldStartLimit = 10_000;
+
+  // Only verified model startup may use more than the usual two seconds.
+  // Leave at least four seconds for fresh checks and session creation.
+  get selectionEnd() {
+    return Math.min(this.scanEnd - 2000 + this.coldOverrun, this.end - 4000);
+  }
+
+  accountColdStart(elapsed: number) {
+    if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed > this.coldStartLimit) fail('RETRY');
+    this.coldOverrun = Math.max(0, Math.floor(elapsed) - 2000);
+  }
+
   check() {
     if (Date.now() >= this.end) fail('RETRY');
   }

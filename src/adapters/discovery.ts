@@ -49,7 +49,7 @@ export function counters() {
 type ProjectSearch = { id: string; projectId: string; type: 'business' | 'software' };
 
 export async function scan(window: DiscoverRequest['window'], budget: Budget, counts = counters(),
-    origin?: ProjectSearch) {
+    origin?: ProjectSearch, histories?: jira.Issue[]) {
   const seen = new Set<string>();
   const projects = new Map<string, unknown>();
   if (origin) {
@@ -58,8 +58,10 @@ export async function scan(window: DiscoverRequest['window'], budget: Budget, co
   }
   const inline = new Map<string, unknown>();
   const usable: Input[] = [];
-  const timeLeft = () => Date.now() < budget.scanEnd;
-  const read = <T>(work: () => Promise<T>) => budget.wait(work, budget.scanEnd);
+  let withheld = false;
+  const deadline = histories ? budget.selectionEnd : budget.scanEnd;
+  const timeLeft = () => Date.now() < deadline;
+  const read = <T>(work: () => Promise<T>) => budget.wait(work, deadline);
 
   async function query(mode: Parameters<typeof jira.search>[1]) {
     counts.searches++;
@@ -126,8 +128,13 @@ export async function scan(window: DiscoverRequest['window'], budget: Budget, co
       return;
     }
     const normalized = normalize(input);
+    const pause = normalized && firstPause(normalized.entries);
     if (!normalized) counts.invalidPages++;
-    else if (firstPause(normalized.entries)) counts.pauses++;
+    else if (pause) {
+      counts.pauses++;
+      // A rejected continuation cannot purchase a wider search.
+      if (normalized.entries.at(-1)!.time > pause.cutoff) withheld = true;
+    }
     else if (normalized.entries.length < 2) counts.shortThreads++;
     else counts.noPause++;
   }
@@ -153,11 +160,13 @@ export async function scan(window: DiscoverRequest['window'], budget: Budget, co
   }
 
   // The verified origin supplies the one project gate. Even with missing inline
-  // types: two origin reads + two lookups, one search, eight scans, three fresh reads.
+  // types: two origin reads + two lookups, up to three pages, eight scans, three fresh reads.
   if (origin) {
-    await inspectUpTo(await query('reduced'), 8);
-    if (!usable.length && counts.denied) fail('UNAVAILABLE');
-    if (!usable.length && !timeLeft()) fail('RETRY');
+    if (histories) await inspectUpTo(histories, 8);
+    else await inspectUpTo(await query('reduced'), 8);
+    // Only a complete bounded inspection can establish a no-match.
+    if (counts.denied) fail('UNAVAILABLE');
+    if (counts.invalidPages || !timeLeft()) fail('RETRY');
     return usable;
   }
 
@@ -173,7 +182,7 @@ export async function scan(window: DiscoverRequest['window'], budget: Budget, co
 
   if (window === 'recent' && !reduced) {
     await inspectUpTo(targeted, 4);
-    if (!usable.length && !counts.denied && timeLeft() && counts.scans < 8) {
+    if (!usable.length && !withheld && !counts.denied && timeLeft() && counts.scans < 8) {
       const broad = await query('broad');
       targeted.unshift(...broad);
     }

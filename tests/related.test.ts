@@ -6,7 +6,7 @@ import { bestRelated, topic } from '../src/domain/related';
 import { samples } from '../src/fixtures/threads';
 
 const unavailable = { ok: false, code: 'UNAVAILABLE' };
-const empty = { ok: false, code: 'EMPTY' };
+const empty = { ok: false, code: 'NO_MATCH' };
 const discover = () => action('discoverRelated', {});
 beforeEach(() => {
   host.moduleKey = actionContext.moduleKey;
@@ -68,22 +68,21 @@ it.each(['Customer requests a replacement today', 'Customer requests a replaceme
   'Customer requests approval for the parcel', 'Replacement parcel <script>alert(1)</script>',
   'Replacement parcel ' + 'x'.repeat(600)])('never pads a weak, unsafe or unrelated hint', async summary => {
   host.request.mockReturnValueOnce(ok({ ...origin, fields: { ...origin.fields, summary } }));
-  expect(await discover()).toEqual(empty);
+  expect(await discover()).toEqual(summary.length > 512 ? unavailable : empty);
   expect(storage.size).toBe(0);
 });
 
 it('bounds calls with missing project types, duplicates, origin and foreign IDs', async () => {
   const project = { id: origin.fields.project.id };
   const historical = { ...issue, fields: { ...issue.fields, project } };
-  const issues = [{ ...issue, id: origin.id }, { ...issue, id: '12', fields: { ...issue.fields,
-    project: { id: '2', projectTypeKey: 'business' } } }, historical, historical,
-    ...Array.from({ length: 14 }, (_, i) => ({ ...historical, id: String(2000 + i) }))];
+  const issues = [{ ...issue, key: 'HIDDEN-9021', id: origin.id }, historical, historical,
+    ...Array.from({ length: 14 }, (_, i) => ({ ...historical, id: String(2000 + i), key: 'HIDDEN-' + (2000 + i) }))];
   let busy = 0, peak = 0;
   host.request.mockImplementation(async (path: string) => {
     peak = Math.max(++busy, peak);
     await Promise.resolve();
     busy--;
-    if (path.includes('/search/')) return ok({ issues });
+    if (path.includes('/search/')) return ok({ issues, isLast: true });
     if (path.includes('/' + origin.id + '?')) return ok({ ...origin, fields: { ...origin.fields, project } });
     if (path.includes('?fields=')) return ok(historical);
     return normal(path);
@@ -99,8 +98,9 @@ it('bounds calls with missing project types, duplicates, origin and foreign IDs'
   expect(scans.join()).not.toMatch(/\/(9021|12)\//);
   const queries = host.request.mock.calls.filter(([p]) => p.endsWith('/search/jql'));
   expect(queries).toHaveLength(1);
-  expect(JSON.parse(queries[0]![1].body).jql).toBe('statusCategory = Done AND updated >= -180d AND project = 7001 ORDER BY updated DESC');
-  expect(JSON.stringify([host.request.mock.calls, [...storage]])).not.toMatch(/OriginCanary|parcel|replacement|HIDDEN/i);
+  expect(JSON.parse(queries[0]![1].body).jql).toBe('statusCategory = Done AND updated >= -180d AND project = 7001 AND (summary ~ "replacement" OR summary ~ "parcel" OR summary ~ "reship" OR summary ~ "shipment") ORDER BY updated DESC');
+  expect(JSON.stringify([host.request.mock.calls, [...storage]])).not.toMatch(/OriginCanary|HIDDEN/i);
+  expect(JSON.stringify([...storage])).not.toMatch(/parcel|replacement/i);
 });
 
 it('binds the session to the origin, module, viewer and installation', async () => {
@@ -175,11 +175,11 @@ it.each(['origin', 'history'])('does not mint a session if the fresh %s differs 
 });
 
 it('never scans a foreign or recycled origin ID, even on an otherwise empty page', async () => {
-  host.request.mockImplementation((path: string) => path.endsWith('/search/jql') ? ok({ issues: [
+  host.request.mockImplementation((path: string) => path.endsWith('/search/jql') ? ok({ isLast: true, issues: [
     { ...issue, id: origin.id },
     { ...issue, fields: { ...issue.fields, project: { ...issue.fields.project, id: '9999' } } },
   ] }) : relatedReads(path));
-  expect(await discover()).toEqual(empty);
+  expect(await discover()).toEqual(unavailable);
   expect(host.request).toHaveBeenCalledTimes(2);
   expect(storage.size).toBe(0);
 });

@@ -75,6 +75,51 @@ permissions:
     - read:jira-work
     - storage:app
 app:
+  package:
+    extraFiles:
+      - build/encoder/catalog.bin
+      - build/encoder/load.mjs
+      - build/encoder/node_modules/@huggingface/tokenizers/LICENSE
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/backend-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/backend.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/env-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/env.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/index.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/inference-session-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/inference-session.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/lora-adapter-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/lora-adapter.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/onnx-model.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/onnx-value.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/package.json
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-conversion-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-conversion.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-factory-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-factory.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-impl-type-mapping.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-utils-impl.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor-utils.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/tensor.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/trace.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/type-helper.js
+      - build/encoder/node_modules/onnxruntime-common/dist/esm/version.js
+      - build/encoder/node_modules/onnxruntime-common/package.json
+      - build/encoder/notice/APPLICATION.txt
+      - build/encoder/notice/Apache-2.0.txt
+      - build/encoder/notice/NOTICE.md
+      - build/encoder/notice/ORT-LICENSE.txt
+      - build/encoder/notice/README.md
+      - build/encoder/notice/public.json
+      - build/encoder/pkg/config.json
+      - build/encoder/pkg/model_quantized.onnx
+      - build/encoder/pkg/ort-wasm-simd-threaded.mjs
+      - build/encoder/pkg/ort-wasm-simd-threaded.wasm
+      - build/encoder/pkg/ort.node.min.mjs
+      - build/encoder/pkg/tokenizer.json
+      - build/encoder/pkg/tokenizer_config.json
+      - build/encoder/pkg/tokenizers.cjs
+      - build/encoder/runtime.json
   runtime:
     name: nodejs24.x
   id: ari:cloud:ecosystem::app/74b28d92-8edd-4699-b7b1-d551113540a8

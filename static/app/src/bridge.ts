@@ -13,13 +13,21 @@ export type Failure = Extract<Result<never>, { ok: false }>;
 function bridgeFailure(error: unknown): Failure {
   if (error && typeof error === 'object') {
     const message = 'message' in error ? String(error.message) : '';
-    if (('name' in error && error.name === 'NEEDS_AUTHENTICATION_ERR') ||
+    const status = 'status' in error ? error.status : undefined;
+    if (status === 403 || status === 404 || /forbidden|access denied|\b403\b/i.test(message)) {
+      return { ok: false, code: 'UNAVAILABLE' };
+    }
+    if (status === 401 || ('name' in error && error.name === 'NEEDS_AUTHENTICATION_ERR') ||
         /NEEDS_AUTHENTICATION_ERR|consent required|not authorized|authentication required/i.test(message)) {
       return { ok: false, code: 'AUTH' };
     }
     const reset = 'rateLimitReset' in error ? Number(error.rateLimitReset) : NaN;
-    if (Number.isFinite(reset) || /rate.limit|too many requests|429/i.test(message)) {
-      const seconds = reset > 1e9 ? reset - Date.now() / 1000 : reset;
+    if (status === 429 || Number.isFinite(reset) || /rate.limit|too many requests|429/i.test(message)) {
+      const headers = 'headers' in error ? error.headers : undefined;
+      const retry = headers instanceof Headers ? headers.get('Retry-After')?.trim() : undefined;
+      const delay = !retry ? NaN : /^\d+$/.test(retry) ? Number(retry) : (Date.parse(retry) - Date.now()) / 1000;
+      const seconds = Math.max(Number.isFinite(delay) ? delay : 0,
+        Number.isFinite(reset) ? (reset > 1e9 ? reset - Date.now() / 1000 : reset) : 0);
       return { ok: false, code: 'RATE_LIMITED', retryAfterSeconds: seconds > 0 ? Math.ceil(seconds) : 25 };
     }
   }

@@ -4,7 +4,26 @@ import { compile, projectEarly, selectCases } from '../src/domain/compiler';
 import { comment, event, opening, thread } from './threads';
 
 const later = comment(8, event);
-const check = (...rows: string[]) => compile(thread(...rows.map((text, i) => comment(i, text)), later));
+// These tests exercise the pause. Keep the original unrelated truck report as a refusal.
+function check(...rows: string[]) {
+  const prefix = rows.map((text, i) => comment(i, text));
+  const endings: [RegExp, string][] = [
+    [/replacement/i, 'The depot released the replacement.'],
+    [/payment/i, 'Finance paused the payment.'],
+    [/contract/i, 'The buyer extended the contract.'],
+    [/venue/i, 'The team booked the venue.'],
+    [/migration/i, 'The team paused the migration.'],
+    [/campaign/i, 'Marketing paused the campaign.'],
+    [/account/i, 'The administrator disabled the account.'],
+    [/launch|release/i, 'The team paused the release.'],
+    [/delivery/i, 'The driver paused the delivery.'],
+    [/callers/i, 'The supervisor switched the queue to callbacks.'],
+    [/logo/i, 'The printer removed the logo.'],
+  ];
+  const relevant = endings.find(([test]) => test.test(rows.join(' ')))?.[1];
+  if (relevant) expect(compile(thread(...prefix, later))).toBeUndefined();
+  return compile(thread(...prefix, relevant ? comment(8, relevant) : later));
+}
 
 it.each([
   'Should we proceed?', 'Can we release this?', 'Do we wait?', 'Which option do we take?',
@@ -76,10 +95,11 @@ it('keeps negation inside the clause and preserves the whole first group across 
   const first = comment(1, 'No approval is required, but the payment has not yet been received.');
   const due = comment(2, 'The supplier contract expires tonight.');
   const extra = comment(2, 'The vendor can hold this price until noon.', { id: '400' });
+  expect(compile(thread(first, extra, due, comment(3, 'Should we retry the transfer? FutureCanary'), later))).toBeUndefined();
   const before = [
     [comment(3, 'The bank confirmed the deposit. SuccessCanary')],
     [comment(4, 'The payment failed at the bank. FailureCanary')],
-    [comment(3, 'Should we retry the transfer? FutureCanary'), later],
+    [comment(3, 'Should we retry the transfer? FutureCanary'), comment(8, 'The bank returned the payment.')],
   ].map(ending => {
     const item = compile(thread(first, extra, due, ...ending))!;
     const early = projectEarly(item, 0);
@@ -102,7 +122,8 @@ it('counts evidence families once and ignores cosmetic clones while retaining ma
   const inputs = [text, 'Please, ' + text.toUpperCase(), text.replace('a pickup scan', 'no pickup scan'),
     text.replace('a pickup scan', 'label voided'), text.replace('noon', 'midnight'),
     text.replace('The carrier', 'A carrier')].map((value, i) => {
-    const input = thread(comment(1, value), later);
+    expect(compile(thread(comment(1, value), later))).toBeUndefined();
+    const input = thread(comment(1, value), comment(8, 'We released the replacement.'));
     return { ...input, issue: { ...input.issue, id: String(100 + i) } };
   });
   const picked = selectCases(inputs, 'jira');

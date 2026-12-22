@@ -1,3 +1,4 @@
+import { clause as approvedClause } from '../domain/catalog';
 import api, { route, type RequestInit, type Route } from '@forge/api';
 import type { DiscoverRequest } from '../../shared/contract';
 import { instant, numericId, object } from '../domain/values';
@@ -47,6 +48,17 @@ async function read(path: Route, options?: RequestInit): Promise<unknown> {
       ...(Number.isSafeInteger(delay) ? { retryAfterSeconds: delay } : {}) });
   }
   fail('RETRY');
+}
+
+export function historyPage(project: string, ids: string[], token: string | undefined) {
+  if (!numericId(project)) fail('INVALID');
+  const filter = ['statusCategory = Done', dates.recent, 'project = ' + project];
+  if (ids.length) filter.push(approvedClause(ids));
+  return read(route`/rest/api/3/search/jql`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ jql: filter.join(' AND ') + ' ORDER BY updated DESC',
+      fields: ['project', 'status', 'updated', 'security', 'summary'], maxResults: 100, nextPageToken: token }),
+  });
 }
 
 export async function search(window: Window, mode: 'first' | 'broad' | 'reduced', projectId?: string) {

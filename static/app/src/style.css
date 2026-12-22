@@ -89,6 +89,9 @@ h1:focus { outline: none; }
 .related .intro { margin: 12px auto; padding: clamp(16px, 3vw, 28px); }
 .related .intro > p:empty { margin: 0; }
 .related .intro .actions { margin-top: 12px; }
+.related .actions + small { margin-top: 16px; }
+.rehearsal h1 { margin-block: 8px 16px; }
+.rehearsal .move small { font-weight: 400; }
 .related .workspace { gap: 12px; }
 .related .workspace .panel { padding: 16px; }
 .related .response > .actions { justify-content: flex-start; }
@@ -232,6 +235,33 @@ button:disabled { cursor: wait; }
 :focus-visible, label:has(input:focus-visible) { outline: 3px solid var(--ds-border-focused, var(--brand)); outline-offset: 2px; }
 [role="alert"] { color: var(--ds-text-danger, var(--danger)); }
 .confirm { margin: 16px 0; }
+.lookup .lookup-art { margin: 20px 0 0; }
+.lookup-track, .lookup-line {
+  border-radius: 6px;
+  background: var(--ds-border, var(--line));
+}
+.lookup-track { height: 4px; overflow: hidden; margin-bottom: 24px; }
+.lookup-track::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: 32%;
+  background: var(--ds-background-accent-teal-bolder, var(--accent));
+  border-radius: inherit;
+}
+.lookup-line { height: 9px; width: 88%; margin-top: 12px; }
+.lookup-line:last-child { width: 59%; }
+.lookup .subtle { margin: 16px 0 0; }
+/* Reserve the wrapped hint's actual height, including at high zoom. */
+.lookup .subtle:empty::before { content: attr(data-hint); visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes find-case { to { transform: translateX(212%); } }
+  .lookup-track::before { animation: find-case 1.25s ease-in-out 180ms infinite alternate; }
+}
+@media (forced-colors: active) {
+  .lookup-track, .lookup-line { background: GrayText; forced-color-adjust: none; }
+  .lookup-track::before { background: Highlight; }
+}
 .skeleton { height: 44px; border-block: 8px solid var(--ds-border, var(--line)); margin-block: 24px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 @media (min-width: 1040px) {
